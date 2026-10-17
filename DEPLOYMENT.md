@@ -12,7 +12,7 @@ This package excludes Git metadata. Create or use the repository you control; an
 
 Use the existing working public Supabase configuration and the chosen HTTPS production origin. Run the checks in [TESTING.md](TESTING.md), then a final ordinary `npm run build`. Upload only `dist` when using a static-host upload, or configure a Git-connected host to run `npm run build` with output directory `dist`.
 
-The included `public/_headers` and `public/_redirects` target compatible static hosting. Keep these files and verify that the chosen host actually applies them. A Vite preview does not enforce production hosting headers.
+The included `public/_headers` supplies the existing security and privacy headers. On Cloudflare Pages, `public/_redirects` intentionally contains comments only: use the host's [native single-page application fallback](https://developers.cloudflare.com/pages/configuration/serving-pages/#single-page-application-spa-rendering), with no top-level `404.html`. This serves the app while preserving the requested path, query and fragment on refresh. Do not replace the page URL with `/` or add explicit rewrites to `/index.html`. Other hosts need their own equivalent fallback. A Vite preview does not enforce production hosting rules or headers.
 
 ## Existing services
 

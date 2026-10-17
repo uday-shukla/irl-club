@@ -1,7 +1,31 @@
 import {projectUrl,publicKey,requireSupabase} from './supabase';
-export async function prepareImage(file:File,avatar=false){
+function validateImageInput(file:File){
  if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Choose a JPEG, PNG, or WebP image. SVG and GIF files are not accepted.');
  if(file.size>5*1024*1024||file.size<20)throw new Error('Choose an image smaller than 5 MB.');
+}
+export function captureImageFile(file:File):Promise<File>{
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();let name:string,type:string,lastModified:number,size:number;
+  const unreadable=()=>new Error('This photo could not be read from your device. Download a fresh local copy, then choose it again.');
+  reader.onerror=()=>reject(unreadable());reader.onabort=()=>reject(unreadable());
+  reader.onload=()=>{
+   if(!(reader.result instanceof ArrayBuffer)||reader.result.byteLength!==size){reject(unreadable());return;}
+   resolve(new File([reader.result],name,{type,lastModified}));
+  };
+  try{
+   // Start in the picker event, before resetting it or waiting on any other work.
+   // Later previews and uploads use this in-memory copy, not a stale device handle.
+   reader.readAsArrayBuffer(file);
+   validateImageInput(file);name=file.name;type=file.type;lastModified=file.lastModified;size=file.size;
+  }catch(error){
+   reader.onload=reader.onerror=reader.onabort=null;
+   if(reader.readyState===FileReader.LOADING)reader.abort();
+   reject(error instanceof DOMException?unreadable():error);
+  }
+ });
+}
+export async function prepareImage(file:File,avatar=false){
+ validateImageInput(file);
  const bytes=new Uint8Array(await file.slice(0,16).arrayBuffer());const png=bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71;const jpg=bytes[0]===255&&bytes[1]===216&&bytes[2]===255;const webp=String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP';if(!(file.type==='image/png'&&png||file.type==='image/jpeg'&&jpg||file.type==='image/webp'&&webp))throw new Error('This file does not contain a supported image.');
  const bitmap=await createImageBitmap(file);if(bitmap.width<100||bitmap.height<100||bitmap.width*bitmap.height>40_000_000){bitmap.close();throw new Error('Use an image at least 100 × 100 pixels and smaller than 40 megapixels.');}
  const max=avatar?720:1920;const ratio=Math.min(1,max/Math.max(bitmap.width,bitmap.height));const canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*ratio);canvas.height=Math.round(bitmap.height*ratio);canvas.getContext('2d')!.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
