@@ -1,0 +1,3 @@
+import {useState} from 'react';
+import {useRegisterSW} from 'virtual:pwa-register/react';
+export function PwaUpdate(){const {needRefresh:[needed,setNeeded],updateServiceWorker}=useRegisterSW();const [busy,setBusy]=useState(false),[error,setError]=useState('');async function update(){setBusy(true);setError('');try{await updateServiceWorker(true);}catch{setError('The update could not load. Reconnect and retry.');}finally{setBusy(false);}}return needed?<div className="pwa-update" role="status"><span>{error||'A fresh version is ready. Finish your current changes before reloading.'}</span><button disabled={busy} onClick={()=>void update()}>{busy?'Loading…':'Reload'}</button><button aria-label="Dismiss update" onClick={()=>setNeeded(false)}>Later</button></div>:null;}

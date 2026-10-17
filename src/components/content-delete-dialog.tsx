@@ -1,0 +1,12 @@
+import {useEffect,useState} from 'react';
+import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from './ui/dialog';
+import {Input} from './ui/input';
+import {Button} from './design-system';
+
+export function ContentDeleteDialog({open,onClose,kind,name,onConfirm}:{open:boolean;onClose:()=>void;kind:'Circle'|'Moment';name:string;onConfirm:(reason:string)=>Promise<unknown>}){
+ const [confirmation,setConfirmation]=useState('');const [reason,setReason]=useState('');const [error,setError]=useState('');const [busy,setBusy]=useState(false);
+ useEffect(()=>{if(open){setConfirmation('');setReason('');setError('');}},[open,name]);
+ const allowed=confirmation.trim()===name.trim()&&reason.trim().length>=10&&reason.trim().length<=2000;
+ async function submit(e:React.FormEvent){e.preventDefault();if(busy||!allowed)return;setBusy(true);setError('');try{await onConfirm(reason.trim());onClose();}catch(e){setError(e instanceof Error?e.message:'Deletion could not be completed. Retry.');}finally{setBusy(false);}}
+ return <Dialog open={open} onOpenChange={value=>{if(!value&&!busy)onClose();}}><DialogContent className="club-modal"><DialogHeader><DialogTitle>Remove this {kind} from the website?</DialogTitle><DialogDescription>{kind==='Circle'?'The Circle disappears from normal website pages. Its members and linked Moments remain in the database; linked Moments keep their own visibility.':'The event disappears from normal website pages, including My Moments, and new event actions stop.'} Its database record, related history and uploaded photos are kept. The Owner can restore it with its existing status.</DialogDescription></DialogHeader><form className="profile-form" onSubmit={submit}><p><strong>{name}</strong></p><label className="field-label">Type the {kind.toLowerCase()} name to confirm<Input className="club-input" value={confirmation} onChange={e=>setConfirmation(e.target.value)} required maxLength={200} autoComplete="off"/></label><label className="field-label">Reason for deletion<textarea className="club-input" value={reason} onChange={e=>setReason(e.target.value)} required minLength={10} maxLength={2000} rows={3}/></label>{error&&<p className="form-error" role="alert">{error}</p>}<div className="dialog-actions"><Button type="button" variant="outline" className="club-button" disabled={busy} onClick={onClose}>Go back</Button><Button type="submit" variant="destructive" className="club-button" disabled={busy||!allowed}>{busy?'Deleting…':'Delete '+kind}</Button></div></form></DialogContent></Dialog>;
+}

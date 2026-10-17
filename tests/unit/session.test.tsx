@@ -1,0 +1,13 @@
+import type {Session} from '@supabase/supabase-js';
+import {beforeEach,it,expect,vi} from 'vitest';
+import {render,screen,act} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+const fixture=vi.hoisted(()=>({getSession:vi.fn(),signOut:vi.fn(),callback:null as null|((event:string,session:Session|null)=>void)}));
+vi.mock('../../src/lib/supabase',()=>{const auth={getSession:fixture.getSession,signOut:fixture.signOut,onAuthStateChange:(callback:typeof fixture.callback)=>{fixture.callback=callback;return {data:{subscription:{unsubscribe:vi.fn()}}};}};return {supabase:{auth},requireSupabase:()=>({auth})};});
+import {AuthProvider,useAuth} from '../../src/auth/AuthProvider';
+function Probe(){const auth=useAuth();return <><p>{auth.loading?'loading':auth.session?.user.id??'anonymous'}</p><p role="status">{auth.error}</p><button onClick={()=>void auth.logout().catch(()=>{})}>Logout</button></>;}
+beforeEach(()=>{fixture.getSession.mockReset();fixture.signOut.mockReset();fixture.callback=null;});
+it('finishes restoration after a rejected transport promise',async()=>{fixture.getSession.mockRejectedValue(new Error('network'));render(<AuthProvider><Probe/></AuthProvider>);expect(await screen.findByText('anonymous')).toBeVisible();expect(screen.getByRole('status')).toHaveTextContent('could not be restored');});
+it('ignores late restoration after a newer auth event',async()=>{let resolve!:(v:unknown)=>void;fixture.getSession.mockReturnValue(new Promise(r=>resolve=r));render(<AuthProvider><Probe/></AuthProvider>);act(()=>fixture.callback?.('SIGNED_IN',{user:{id:'new'}} as Session));await act(async()=>resolve({data:{session:{user:{id:'old'}}},error:null}));expect(screen.getByText('new')).toBeVisible();expect(screen.queryByText('old')).toBeNull();});
+it('keeps the account when remote logout is rejected',async()=>{fixture.getSession.mockResolvedValue({data:{session:{user:{id:'member'}}},error:null});fixture.signOut.mockResolvedValue({error:new Error('offline')});render(<AuthProvider><Probe/></AuthProvider>);await screen.findByText('member');await userEvent.click(screen.getByRole('button',{name:'Logout'}));expect(screen.getByText('member')).toBeVisible();});
+it('clears the session after acknowledged logout',async()=>{fixture.getSession.mockResolvedValue({data:{session:{user:{id:'member'}}},error:null});fixture.signOut.mockResolvedValue({error:null});render(<AuthProvider><Probe/></AuthProvider>);await screen.findByText('member');await userEvent.click(screen.getByRole('button',{name:'Logout'}));expect(await screen.findByText('anonymous')).toBeVisible();});

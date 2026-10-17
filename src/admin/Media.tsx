@@ -1,0 +1,10 @@
+import {useState} from 'react';
+import {toast} from 'sonner';
+import {Button,ImageReveal} from '../components/design-system';
+import {Input} from '../components/ui/input';
+import {ImageUpload,deleteMedia} from '../components/media';
+import {ActionDialog} from '../components/action-dialog';
+import {useClub} from '../state';
+import type {MediaRecord} from '../lib/product';
+import {Heading,Status,useAction} from './shared';
+export default function Media(){const {state,execute}=useClub();const {run,busy}=useAction();const [remove,setRemove]=useState<MediaRecord|null>(null);const [edits,setEdits]=useState<Record<string,string>>({});return <><Heading title="Let the images do the talking." description="Upload from your device. Keep descriptions clear, and replace references before deleting a photo."/><section className="admin-panel"><ImageUpload onUploaded={()=>{toast.success('Image ready to use');}}/></section><div className="admin-media-grid">{state.media.filter(m=>m.bucket==='moment-media').map(m=><article className="admin-panel" key={m.id}><ImageReveal className="media-library-image" src={m.url} alt={m.alt}/><Status value={m.state}/><p>{(m.size/1024).toFixed(0)} KB · {m.mime}</p><label className="field-label">Alt text<Input className="club-input" value={edits[m.id]??m.alt} maxLength={240} onChange={e=>setEdits({...edits,[m.id]:e.target.value})}/></label><div className="dialog-actions"><Button variant="outline" className="club-button" disabled={busy} onClick={()=>void run({type:'media-alt',mediaId:m.id,alt:edits[m.id]??m.alt},'Description saved')}>Save alt text</Button><Button variant="outline" className="club-button" onClick={()=>setRemove(m)}>{m.state==='deleting'?'Retry deletion':'Delete'}</Button></div></article>)}</div><ActionDialog open={!!remove} onClose={()=>setRemove(null)} title="Remove this photo?" description="The database prevents deleting a photo used by any Moment, Circle, category, or profile. Deletion removes the actual storage file before its metadata record." action="Delete photo" onConfirm={()=>deleteMedia(remove!,execute)}/></>;}

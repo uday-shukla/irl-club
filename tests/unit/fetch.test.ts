@@ -1,0 +1,6 @@
+import {afterEach,it,expect,vi} from 'vitest';
+import {boundedFetch} from '../../src/lib/fetch';
+afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
+it('returns a successful response and removes its timeout',async()=>{vi.useFakeTimers();const response=new Response('ok');vi.stubGlobal('fetch',vi.fn().mockResolvedValue(response));expect(await boundedFetch('https://fixture.test')).toBe(response);expect(vi.getTimerCount()).toBe(0);});
+it('bounds a stalled request to twenty seconds',async()=>{vi.useFakeTimers();vi.stubGlobal('fetch',vi.fn((_input:unknown,init:RequestInit)=>new Promise((_resolve,reject)=>{init.signal!.addEventListener('abort',()=>reject(init.signal!.reason));})));const assertion=expect(boundedFetch('https://fixture.test')).rejects.toThrow('timed out');await vi.advanceTimersByTimeAsync(20_000);await assertion;});
+it('preserves upstream query cancellation',async()=>{const parent=new AbortController();vi.stubGlobal('fetch',vi.fn((_input:unknown,init:RequestInit)=>new Promise((_resolve,reject)=>{init.signal!.addEventListener('abort',()=>reject(init.signal!.reason));})));const assertion=expect(boundedFetch('https://fixture.test',{signal:parent.signal})).rejects.toThrow('Parent cancellation');parent.abort(new Error('Parent cancellation'));await assertion;});
